@@ -6,6 +6,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
 # Ensure backend and repo root are importable
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -19,6 +20,28 @@ os.environ.setdefault("DATABASE_SYNC_URL", "postgresql+psycopg://muhuri:muhuri_s
 os.environ.setdefault("STORAGE_BACKEND", "local")
 os.environ.setdefault("LOCAL_STORAGE_PATH", "/tmp/muhurios_test_storage")
 os.environ.setdefault("CELERY_TASK_ALWAYS_EAGER", "true")
+
+
+def _validate_test_database_urls() -> None:
+    targets = []
+    for variable in ("DATABASE_URL", "DATABASE_SYNC_URL"):
+        url = make_url(os.environ[variable])
+        if (
+            url.host not in {"localhost", "127.0.0.1", "::1"}
+            or not url.database
+            or not url.database.endswith("_test")
+        ):
+            raise RuntimeError(
+                f"Refusing to run destructive tests: {variable} must target a local database "
+                "whose name ends in '_test'."
+            )
+        targets.append((url.host, url.port, url.database))
+
+    if targets[0] != targets[1]:
+        raise RuntimeError("Refusing to run tests: DATABASE_URL and DATABASE_SYNC_URL must target the same database.")
+
+
+_validate_test_database_urls()
 
 from app.core.config import get_settings
 from app.core.database import Base, get_engine, get_session_factory, reset_engine

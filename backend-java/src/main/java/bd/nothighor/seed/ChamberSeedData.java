@@ -24,8 +24,8 @@ import java.util.UUID;
 public final class ChamberSeedData {
     private ChamberSeedData() {}
 
-    public static SeedContext createInitialWorkspace() {
-        JwtAuthGuard guard = new JwtAuthGuard("nothighor-bangladesh-chamber-hmac-secret-2026");
+    public static SeedContext createInitialWorkspace(String jwtSecret) {
+        JwtAuthGuard guard = new JwtAuthGuard(jwtSecret);
         ChamberWorkspaceService service = new ChamberWorkspaceService(guard);
 
         // Chamber A: Akter & Rahman Law Chambers, Dhaka

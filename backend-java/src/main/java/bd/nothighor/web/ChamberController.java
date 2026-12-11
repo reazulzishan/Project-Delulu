@@ -69,14 +69,19 @@ public final class ChamberController {
     private ChamberParticipant authenticate(HttpExchange ex) {
         String authHeader = ex.getRequestHeaders().getFirst("Authorization");
         if (authHeader == null || authHeader.isBlank()) {
-            if ("true".equalsIgnoreCase(HttpJsonSupport.queryParam(ex, "strictAuth"))) {
-                throw new UnauthorizedException("Authorization Bearer token required");
-            }
-            return ctx.advocate();
+            throw new UnauthorizedException("Authorization Bearer token required");
         }
         JwtAuthGuard.TokenClaims claims = ctx.jwtGuard().verifyBearerHeader(authHeader);
-        return ctx.service().findParticipant(claims.participantId())
+        ChamberParticipant actor = ctx.service().findParticipant(claims.participantId())
             .orElseThrow(() -> new UnauthorizedException("Unknown participant"));
+        if (
+            !actor.isActive()
+                || !actor.getOrganizationId().equals(claims.organizationId())
+                || !actor.getRoleType().name().equals(claims.role())
+        ) {
+            throw new UnauthorizedException("Authentication claims do not match an active participant");
+        }
+        return actor;
     }
 
     private Map<String, Object> buildHealthPayload() {
@@ -126,11 +131,6 @@ public final class ChamberController {
                     "ChamberWorkspaceService.smartSearch(actor, query, category, verifiedOnly)"
                 )
             )
-        ));
-        body.put("demoTokens", Map.of(
-            "advocateToken", ctx.jwtGuard().issueToken(ctx.advocate().getId(), ctx.dhakaOrgId(), "ADVOCATE", 3600),
-            "muhuriToken", ctx.jwtGuard().issueToken(ctx.muhuri().getId(), ctx.dhakaOrgId(), "MUHURI", 3600),
-            "clientToken", ctx.jwtGuard().issueToken(ctx.client().getId(), ctx.dhakaOrgId(), "CLIENT", 3600)
         ));
         return body;
     }

@@ -35,6 +35,12 @@ function parseJsonBody(options: RequestInit): any {
   return JSON.parse(options.body);
 }
 
+function assertCaseWriteRole(role: string): void {
+  if (!["ADMIN", "LAWYER", "MUHURI"].includes(role)) {
+    throw new Error("Your chamber role cannot modify cases.");
+  }
+}
+
 /**
  * 100% Supabase-Native Data, Storage & Edge-Function Adapter.
  * Every operation runs directly against Supabase PostgreSQL (RLS), Private Storage, RPCs & Edge Functions.
@@ -238,25 +244,56 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   // CASES, PARTIES & ACTIVITY TIMELINE
   // --------------------------------------------------------------------------
   if (pathname === "/cases" && method === "GET") {
-    let q = supabase
-      .from("cases")
-      .select("*, clients(full_name)")
-      .eq("organization_id", ctx.orgId)
-      .is("deleted_at", null)
-      .order("updated_at", { ascending: false });
+    const buildCasesQuery = () =>
+      supabase
+        .from("cases")
+        .select("*, clients(full_name)")
+        .eq("organization_id", ctx.orgId)
+        .is("deleted_at", null)
+        .order("updated_at", { ascending: false });
     const status = params.get("status");
-    const search = params.get("q");
-    if (status) q = q.eq("status", status);
+    const search = params.get("q")?.trim();
+    const applyFilters = (query: ReturnType<typeof buildCasesQuery>) =>
+      status ? query.eq("status", status) : query;
+
+    let data;
     if (search) {
-      const s = `%${search.trim()}%`;
-      q = q.or(`case_number.ilike.${s},title.ilike.${s},title_bn.ilike.${s},court_name.ilike.${s},opposing_party.ilike.${s}`);
+      const pattern = `%${search}%`;
+      const [caseMatches, clientMatches] = await Promise.all([
+        applyFilters(buildCasesQuery()).or(
+          `case_number.ilike.${pattern},title.ilike.${pattern},title_bn.ilike.${pattern},court_name.ilike.${pattern},opposing_party.ilike.${pattern}`,
+        ),
+        supabase
+          .from("clients")
+          .select("id")
+          .eq("organization_id", ctx.orgId)
+          .is("deleted_at", null)
+          .ilike("full_name", pattern),
+      ]);
+      if (caseMatches.error) throw new Error(caseMatches.error.message);
+      if (clientMatches.error) throw new Error(clientMatches.error.message);
+
+      const clientIds = (clientMatches.data || []).map((client) => client.id);
+      let clientCases: typeof caseMatches.data = [];
+      if (clientIds.length > 0) {
+        const result = await applyFilters(buildCasesQuery()).in("client_id", clientIds);
+        if (result.error) throw new Error(result.error.message);
+        clientCases = result.data;
+      }
+
+      data = Array.from(
+        new Map([...(caseMatches.data || []), ...(clientCases || [])].map((item) => [item.id, item])).values(),
+      ).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    } else {
+      const { data: cases, error } = await applyFilters(buildCasesQuery());
+      if (error) throw new Error(error.message);
+      data = cases || [];
     }
-    const { data, error } = await q;
-    if (error) throw new Error(error.message);
     return (data || []).map((c: any) => ({ ...c, client_name: c.clients?.full_name || null })) as T;
   }
 
   if (pathname === "/cases" && method === "POST") {
+    assertCaseWriteRole(ctx.role);
     const body = parseJsonBody(options);
     const { data, error } = await supabase
       .from("cases")
@@ -301,6 +338,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
 
   const casePartiesMatch = pathname.match(/^\/cases\/([^/]+)\/parties$/);
   if (casePartiesMatch && method === "POST") {
+    assertCaseWriteRole(ctx.role);
     const body = parseJsonBody(options);
     const { data, error } = await supabase
       .from("case_parties")
@@ -323,6 +361,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
       return { ...cs, client_name: cs.clients?.full_name || null, parties: parties || [] } as T;
     }
     if (method === "PATCH") {
+      assertCaseWriteRole(ctx.role);
       const body = parseJsonBody(options);
       const { data, error } = await supabase
         .from("cases")

@@ -41,8 +41,8 @@ public final class NothighorServerApplication {
         Advocate otherChamberAdvocate
     ) {}
 
-    public static SeedContext bootstrapSeededWorkspace() {
-        return ChamberSeedData.createInitialWorkspace();
+    public static SeedContext bootstrapSeededWorkspace(String jwtSecret) {
+        return ChamberSeedData.createInitialWorkspace(jwtSecret);
     }
 
     public static void main(String[] args) throws IOException {
@@ -53,7 +53,11 @@ public final class NothighorServerApplication {
         SupabaseGateway supabase = new SupabaseHttpClient(supabaseConfig);
 
         // 2. Initialize multi-tenant Chamber workspace & 4-pillar OOP domain services
-        SeedContext workspace = bootstrapSeededWorkspace();
+        String jwtSecret = System.getenv("JAVA_JWT_SECRET");
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException("JAVA_JWT_SECRET must be configured before starting the Java API.");
+        }
+        SeedContext workspace = bootstrapSeededWorkspace(jwtSecret);
 
         // 3. Wire clean REST controllers
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);

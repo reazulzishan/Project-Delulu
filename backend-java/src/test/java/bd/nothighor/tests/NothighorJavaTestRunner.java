@@ -14,7 +14,14 @@ import bd.nothighor.service.JsonCodec;
 import bd.nothighor.supabase.SupabaseConfig;
 import bd.nothighor.supabase.SupabaseGateway.SupabaseResult;
 import bd.nothighor.web.AuthController;
+import bd.nothighor.web.ChamberController;
 import bd.nothighor.web.HttpJsonSupport.HttpApiException;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -23,14 +30,14 @@ import java.util.UUID;
 /**
  * Automated Verification Suite for:
  *  A) All 4 Fundamental Pillars of Java OOP (Encapsulation, Abstraction, Inheritance, Polymorphism)
- *  B) All 6 Mandatory Nothighor Security, RBAC & Multi-Tenant Isolation Guardrails
+ *  B) All 7 Mandatory Nothighor Security, RBAC & Multi-Tenant Isolation Guardrails
  */
 public final class NothighorJavaTestRunner {
     private static int passed = 0;
 
     public static void main(String[] args) {
         System.out.println("=== Nothighor Java OOP & Security Test Suite (JDK " + System.getProperty("java.version") + ") ===");
-        SeedContext ctx = NothighorServerApplication.bootstrapSeededWorkspace();
+        SeedContext ctx = NothighorServerApplication.bootstrapSeededWorkspace("integration-test-secret-2026");
 
         testPillar1EncapsulationAndAiGuardrail(ctx);
         testPillar2And3AbstractionAndInheritance(ctx);
@@ -40,6 +47,7 @@ public final class NothighorJavaTestRunner {
         testSecurity3ClientSeesOnlyExplicitlyShared(ctx);
         testSecurity4ExpiredPresignedUrlRejected(ctx);
         testSecurity5TamperedJwtRejected(ctx);
+        testControllerAuthentication(ctx);
         testSecurity6BilingualSearchZeroCrossTenantLeakage(ctx);
         testSupabaseJsonCodecAndConfig();
         testSupabaseAuthErrorMapping();
@@ -184,6 +192,56 @@ public final class NothighorJavaTestRunner {
         }
         assertCheck(tamperedRejected, "Tampered JWT signature rejected with 401");
         pass("Security Proof 5 [JWT Tamper Rejection] verified");
+    }
+
+    private static void testControllerAuthentication(SeedContext ctx) {
+        HttpServer server = null;
+        try {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            new ChamberController(ctx, null).registerRoutes(server);
+            server.start();
+
+            HttpClient client = HttpClient.newHttpClient();
+            URI casesUri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/cases");
+            HttpResponse<String> missingToken = client.send(
+                HttpRequest.newBuilder(casesUri).GET().build(),
+                HttpResponse.BodyHandlers.ofString()
+            );
+            assertCheck(missingToken.statusCode() == 401, "Case endpoint rejects missing bearer token");
+
+            String validToken = ctx.jwtGuard().issueToken(
+                ctx.advocate().getId(), ctx.dhakaOrgId(), "ADVOCATE", 300
+            );
+            HttpResponse<String> valid = client.send(
+                HttpRequest.newBuilder(casesUri).header("Authorization", "Bearer " + validToken).GET().build(),
+                HttpResponse.BodyHandlers.ofString()
+            );
+            assertCheck(valid.statusCode() == 200, "Case endpoint accepts valid participant token");
+
+            String mismatchedRole = ctx.jwtGuard().issueToken(
+                ctx.advocate().getId(), ctx.dhakaOrgId(), "CLIENT", 300
+            );
+            HttpResponse<String> invalidClaims = client.send(
+                HttpRequest.newBuilder(casesUri).header("Authorization", "Bearer " + mismatchedRole).GET().build(),
+                HttpResponse.BodyHandlers.ofString()
+            );
+            assertCheck(invalidClaims.statusCode() == 401, "Case endpoint rejects mismatched role claims");
+
+            URI architectureUri = casesUri.resolve("/api/v1/oop-architecture");
+            HttpResponse<String> architecture = client.send(
+                HttpRequest.newBuilder(architectureUri).GET().build(),
+                HttpResponse.BodyHandlers.ofString()
+            );
+            assertCheck(
+                architecture.statusCode() == 200 && !architecture.body().contains("demoTokens"),
+                "Public architecture endpoint does not disclose workspace tokens"
+            );
+            pass("Security Proof 7 [HTTP Authentication Fails Closed] verified");
+        } catch (Exception e) {
+            throw new AssertionError("HTTP authentication integration test failed", e);
+        } finally {
+            if (server != null) server.stop(0);
+        }
     }
 
     private static void testSecurity6BilingualSearchZeroCrossTenantLeakage(SeedContext ctx) {

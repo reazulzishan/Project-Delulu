@@ -33,7 +33,7 @@ export default function CasesPage() {
     next_hearing_date: "",
   });
 
-  const { data: cases = [], isLoading } = useQuery({
+  const { data: cases = [], isLoading, isError, error } = useQuery({
     queryKey: ["cases", q, statusFilter],
     queryFn: () => {
       const p = new URLSearchParams();
@@ -305,6 +305,10 @@ export default function CasesPage() {
           <div className="divide-y divide-slate-100">
             {isLoading ? (
               <div className="p-6 text-xs text-slate-500">Loading cases...</div>
+            ) : isError ? (
+              <div role="alert" className="p-6 text-xs text-rose-700">
+                Unable to load cases: {error instanceof Error ? error.message : "An unexpected error occurred."}
+              </div>
             ) : cases.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500">No cases found matching your filters.</div>
             ) : (

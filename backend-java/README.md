@@ -33,18 +33,21 @@ Nothighor's backend engine (`backend-java/`) is written in pure, modern **Java**
 ## Quick Run & Test Commands
 
 ```bash
-# Run automated 4-Pillar OOP + 6-Proof Security & Tenant Isolation Test Suite
+# Run automated 4-Pillar OOP + Security & Tenant Isolation Test Suite
 ./backend-java/test.sh
 
 # Start live Java REST API Server on http://localhost:8080
+export JAVA_JWT_SECRET="$(openssl rand -base64 48)"
 ./backend-java/run.sh
 ```
 
 ### Key Live Endpoints (`http://localhost:8080`)
 - `GET /api/v1/health` — Live Java runtime & 4-pillar OOP engine status
-- `GET /api/v1/oop-architecture` — Live JSON manifest of all 4 OOP pillars, class hierarchies, and demo Bearer JWTs
+- `GET /api/v1/oop-architecture` — Public JSON manifest of all 4 OOP pillars and class hierarchies (no credentials)
 - `GET /api/v1/cases` — Multi-tenant isolated cases
 - `GET /api/v1/documents` — Polymorphic LDMS documents filtered by caller role
 - `GET /api/v1/hearings/cause-list` — Chamber daily cause list
 - `GET /api/v1/search?q=ধানমন্ডি` — Overloaded bilingual Bangla/English smart search
 - `GET /api/v1/audit-logs` — Immutable append-only chamber audit trail
+
+The Java workspace endpoints require a Bearer token signed with the configured `JAVA_JWT_SECRET`. The standalone Java backend does not currently exchange Supabase Auth sessions for workspace tokens; unauthenticated requests are rejected rather than assigned a demo identity.
