@@ -1,27 +1,20 @@
-# Nothighor — Safe Migration Plan
+# Nothighor — Safe Migration Plan & Execution Status
 
 ## Guiding Principle
-Extend the existing 34 Supabase tables in place without dropping or duplicating any existing table, preserving all existing foreign keys and data.
+Extend existing Supabase tables additively in place without dropping or duplicating tables, preserving all foreign keys, tenant isolation boundaries, and existing data. Keep a strict 1-to-1 correspondence between `supabase/migrations/` and remote `supabase_migrations.schema_migrations` (recorded in [migration-history.md](../database/migration-history.md)).
 
-## Migration Sequence (Additive & Idempotent)
-1. **`202612110001_extend_identity_clients_cases.sql`:**
-   - Extend `memberships` role check to support `OWNER`, `ADMIN`, `LAWYER`, `MUHURI`, `STAFF`, `CLIENT` (preserving uppercase convention + backward compatibility) and add `suspended_at`.
-   - Add `organization_roles`, `user_preferences`.
-   - Add `client_contacts`, `client_addresses`, `client_notes`, `client_documents`.
-   - Add `practice_areas`, `court_types`, `courts`, `court_locations`, `case_statuses`, `legal_document_types`, `system_settings`.
-   - Extend `cases` (`is_private`, `internal_reference`, `practice_area_id`, `court_id`, `court_location_id`) and add `case_assignments`, `case_events`, `case_status_history`, `case_notes`.
-2. **`202612110002_extend_ldms_tasks_collab_ai_finance.sql`:**
-   - Extend `documents` (`deleted_at`), add `document_tag_assignments`.
-   - Add `task_assignments`, `task_attachments`, `workflow_events`.
-   - Add `notification_preferences`, `notification_delivery_logs`, `conversations`, `conversation_members`, `messages`.
-   - Add `ai_model_versions`, `ai_processing_logs`, `document_embeddings`.
-   - Add `audit_logs`, `security_events`, `payments`.
-3. **`202612110003_hardened_rls_triggers_and_indexes.sql`:**
-   - Upgrade `private.*` RLS helpers to check `profiles.is_active = true` and `cases.is_private` + `case_assignments`.
-   - Enable RLS & strict policies on all newly added tables.
-   - Add `private.set_updated_at()` triggers across mutable tables and `private.prevent_audit_mutation()` triggers on all audit tables.
-   - Add covering B-tree indexes for all unindexed foreign keys flagged by Supabase Performance Advisor.
-4. **Seed & Verification:**
-   - Seed `practice_areas`, `court_types`, `courts`, `case_statuses`, `legal_document_types`, `ai_model_versions`, `organization_roles`.
-   - Generate `apps/web/src/types/database.types.ts` directly from live Supabase via `generate_typescript_types`.
-   - Refactor `apps/web/src/lib/supabase/` + `apps/web/src/services/database/` and run security & functional verification.
+## Executed Additive Migration Sequence (`dvlsimokvpeayhpatzbz`)
+1. **`202612100001` – `202612100004` (Foundation & Storage/RLS Split — Applied `20261210190252`..`20261210191644`):**
+   - Core 34 tables, 11 LDMS tables, `private.*` helpers, RPCs, private Storage bucket, and explicit `INSERT`/`UPDATE`/`DELETE` document sub-table policies (`202612100004_tighten_rls_policies.sql` backfilled locally from remote `20261210191644`).
+2. **`202612110001_extend_identity_clients_cases.sql` (Applied `20261210195204`):**
+   - Extended `memberships` (`OWNER`, `ADMIN`, `LAWYER`, `MUHURI`, `STAFF`, `CLIENT`, `suspended_at`), `cases` (`is_private`, `internal_reference`, practice/court FKs), client sub-tables, Bangladesh court/practice config tables, `case_assignments`, `case_events`, `case_status_history`, and `case_notes`.
+3. **`202612110002_extend_ldms_tasks_collab_ai_finance.sql` (Applied `20261210195205`):**
+   - Extended `documents` (`deleted_at`), added `document_tag_assignments`, task sub-tables, notification logs/preferences, private conversations/messages, AI model/log/embedding tables, `audit_logs`, `security_events`, and `payments`.
+4. **`202612110003_hardened_rls_triggers_and_indexes.sql` (Applied `20261210195359`):**
+   - Upgraded `private.*` RLS helpers (`profiles.is_active = true`, `suspended_at IS NULL`, `cases.is_private` + `case_assignments`), enabled RLS across all 66 `public` tables, attached `set_updated_at()` & `prevent_audit_mutation()` triggers, and seeded Bangladesh reference data.
+5. **`202612110004_case_management_hardening.sql` (Applied `20261211185754`):**
+   - Added `cases` metadata/archive fields (`case_category`, `case_nature`, `priority`, `additional_reference`, `tags`, `archived_at`), `case_parties` extensions (`party_type`, `address`, `notes`, `linked_client_id`, `updated_at` + trigger, `deleted_at`, expanded role check), `case_notes.visibility` (`PRIVATE`/`TEAM`), and 8 indexes (including covering FK index `ix_case_parties_linked_client_id`).
+6. **`202612110005_case_management_write_rbac.sql` (Applied `20261211185827`):**
+   - Restricted `cases` and `case_parties` writes to `('OWNER', 'ADMIN', 'LAWYER', 'MUHURI')`, enforced same-organization FK checks on `client_id`, `case_id`, and `linked_client_id`, enforced `private.can_view_case` on `case_parties_select`, and split `case_notes` policies to enforce `PRIVATE` vs `TEAM` visibility.
+7. **Type Generation & Verification (Completed `2026-12-11T18:59Z`):**
+   - Regenerated `apps/web/src/types/database.types.ts` directly from live Supabase (`dvlsimokvpeayhpatzbz`) and verified Next.js TypeScript/production build + Java OOP/security suite.

@@ -17,7 +17,7 @@
 ## Backend and Services
 - Existing case, client, document, hearing, task, and activity services are retained.
 - No new case service endpoints were retained in this change.
-- The additive schema migration is prepared but not applied to any Supabase project.
+- Additive migrations `202612110004_case_management_hardening.sql` (remote `20261211185754`) and `202612110005_case_management_write_rbac.sql` (remote `20261211185827`) have been applied and verified on Supabase project `dvlsimokvpeayhpatzbz`, and `apps/web/src/types/database.types.ts` has been regenerated.
 
 ## Frontend
 - The existing committed `/cases` and `/cases/:id` screens have been restored unchanged.
@@ -37,7 +37,7 @@
 - Java OOP and security suite: 11 tests passed.
 
 ## Known Limitations
-- The new migration is an un-applied schema proposal; no frontend service currently consumes its new fields.
+- Migrations `202612110004` and `202612110005` are deployed on Supabase (`dvlsimokvpeayhpatzbz`) and reflected in generated types; exposing case-notes UI and dedicated archive/status-history tabs remains an incremental UI enhancement.
 - Browser end-to-end tests for role and tenant isolation remain a deployment follow-up.
 - Court directory UI can expand from existing `court_types` and `courts` tables.
 

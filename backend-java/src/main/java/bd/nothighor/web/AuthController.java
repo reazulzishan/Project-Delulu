@@ -28,6 +28,7 @@ public final class AuthController {
     public void registerRoutes(HttpServer server) {
         server.createContext("/api/v1/auth/login", ex -> HttpJsonSupport.handleJson(ex, () -> handleLogin(ex)));
         server.createContext("/api/v1/auth/register", ex -> HttpJsonSupport.handleJson(ex, () -> handleRegister(ex)));
+        server.createContext("/api/v1/auth/accept-invite", ex -> HttpJsonSupport.handleJson(ex, () -> handleAcceptInvite(ex)));
         server.createContext("/api/v1/auth/recover", ex -> HttpJsonSupport.handleJson(ex, () -> handleRecover(ex)));
         server.createContext("/api/v1/auth/me", ex -> HttpJsonSupport.handleJson(ex, () -> handleMe(ex)));
         server.createContext("/api/v1/auth/supabase-status", ex -> HttpJsonSupport.handleJson(ex, () -> handleStatus(ex)));
@@ -80,8 +81,14 @@ public final class AuthController {
             throw translateSupabaseError(signUpRes);
         }
 
-        String accessToken = JsonCodec.stringField(signUpRes.body(), "access_token");
-        String refreshToken = JsonCodec.stringField(signUpRes.body(), "refresh_token");
+        String accessToken = firstNonBlank(
+            JsonCodec.stringField(signUpRes.body(), "accessToken"),
+            JsonCodec.stringField(signUpRes.body(), "access_token")
+        );
+        String refreshToken = firstNonBlank(
+            JsonCodec.stringField(signUpRes.body(), "refreshToken"),
+            JsonCodec.stringField(signUpRes.body(), "refresh_token")
+        );
         if (accessToken == null || accessToken.isBlank()) {
             Map<String, Object> pending = new LinkedHashMap<>();
             pending.put("confirmationRequired", true);
@@ -103,6 +110,35 @@ public final class AuthController {
         response.put("refreshToken", refreshToken);
         response.putAll(workspace);
         return ApiResponse.status(201, response);
+    }
+
+    @SuppressWarnings("unchecked")
+    public ApiResponse handleAcceptInvite(HttpExchange ex) throws IOException {
+        HttpJsonSupport.requireMethod(ex, "POST");
+        Map<String, Object> body = HttpJsonSupport.readJsonObject(ex);
+        String email = requireNonBlank(JsonCodec.stringField(body, "email"), "Email is required");
+        String password = requireNonBlank(JsonCodec.stringField(body, "password"), "Password is required");
+        String fullName = requireNonBlank(JsonCodec.stringField(body, "fullName"), "Full name is required");
+        String token = requireNonBlank(JsonCodec.stringField(body, "token"), "Invitation token is required");
+
+        SupabaseResult inviteRes = supabase.acceptInvite(email, password, fullName, token);
+        if (!inviteRes.isSuccess()) {
+            throw translateSupabaseError(inviteRes);
+        }
+
+        String accessToken = JsonCodec.stringField(inviteRes.body(), "accessToken");
+        String refreshToken = JsonCodec.stringField(inviteRes.body(), "refreshToken");
+        Map<String, Object> rawUser = (Map<String, Object>) inviteRes.body().get("user");
+        if (accessToken == null || rawUser == null) {
+            throw new HttpApiException(502, "INVALID_SUPABASE_RESPONSE", "Supabase invite service returned no session.");
+        }
+
+        Map<String, Object> workspace = hydrateUserAndMembership(accessToken, rawUser, null, null);
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("accessToken", accessToken);
+        response.put("refreshToken", refreshToken);
+        response.putAll(workspace);
+        return ApiResponse.ok(response);
     }
 
     public ApiResponse handleRecover(HttpExchange ex) throws IOException {

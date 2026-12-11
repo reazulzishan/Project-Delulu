@@ -348,6 +348,7 @@ export type Database = {
           organization_id: string
           title: string | null
           updated_at: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
@@ -360,6 +361,7 @@ export type Database = {
           organization_id: string
           title?: string | null
           updated_at?: string
+          visibility?: string
         }
         Update: {
           author_id?: string
@@ -371,6 +373,7 @@ export type Database = {
           organization_id?: string
           title?: string | null
           updated_at?: string
+          visibility?: string
         }
         Relationships: [
           {
@@ -398,38 +401,56 @@ export type Database = {
       }
       case_parties: {
         Row: {
+          address: string | null
           case_id: string
           contact_info: string | null
           created_at: string
+          deleted_at: string | null
           id: string
           is_our_client: boolean
+          linked_client_id: string | null
           name: string
           name_bn: string | null
+          notes: string | null
           organization_id: string
+          party_type: string
           role: string
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
           case_id: string
           contact_info?: string | null
           created_at?: string
+          deleted_at?: string | null
           id?: string
           is_our_client?: boolean
+          linked_client_id?: string | null
           name: string
           name_bn?: string | null
+          notes?: string | null
           organization_id: string
+          party_type?: string
           role: string
+          updated_at?: string
         }
         Update: {
+          address?: string | null
           case_id?: string
           contact_info?: string | null
           created_at?: string
+          deleted_at?: string | null
           id?: string
           is_our_client?: boolean
+          linked_client_id?: string | null
           name?: string
           name_bn?: string | null
+          notes?: string | null
           organization_id?: string
+          party_type?: string
           role?: string
+          updated_at?: string
         }
         Relationships: [
           {
@@ -437,6 +458,13 @@ export type Database = {
             columns: ["case_id"]
             isOneToOne: false
             referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_parties_linked_client_id_fkey"
+            columns: ["linked_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
@@ -545,9 +573,13 @@ export type Database = {
       }
       cases: {
         Row: {
+          additional_reference: string | null
           applicable_acts: string | null
+          archived_at: string | null
           assigned_lawyer_id: string | null
           assigned_muhuri_id: string | null
+          case_category: string | null
+          case_nature: string | null
           case_number: string
           case_type: string
           client_id: string
@@ -569,17 +601,23 @@ export type Database = {
           opposing_party: string | null
           organization_id: string
           practice_area_id: string | null
+          priority: string
           stage: string
           status: string
+          tags: string[]
           title: string
           title_bn: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          additional_reference?: string | null
           applicable_acts?: string | null
+          archived_at?: string | null
           assigned_lawyer_id?: string | null
           assigned_muhuri_id?: string | null
+          case_category?: string | null
+          case_nature?: string | null
           case_number: string
           case_type?: string
           client_id: string
@@ -601,16 +639,22 @@ export type Database = {
           opposing_party?: string | null
           organization_id: string
           practice_area_id?: string | null
+          priority?: string
           stage?: string
           status?: string
+          tags?: string[]
           title: string
           title_bn?: string | null
           updated_at?: string
         }
         Update: {
+          additional_reference?: string | null
           applicable_acts?: string | null
+          archived_at?: string | null
           assigned_lawyer_id?: string | null
           assigned_muhuri_id?: string | null
+          case_category?: string | null
+          case_nature?: string | null
           case_number?: string
           case_type?: string
           client_id?: string
@@ -632,8 +676,10 @@ export type Database = {
           opposing_party?: string | null
           organization_id?: string
           practice_area_id?: string | null
+          priority?: string
           stage?: string
           status?: string
+          tags?: string[]
           title?: string
           title_bn?: string | null
           updated_at?: string

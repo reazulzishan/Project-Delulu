@@ -313,34 +313,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const { data, error } = await supabase.auth.signUp({
-      email: normalizedEmail,
-      password: payload.password,
-      options: {
-        data: {
-          full_name: cleanFullName,
-          pending_chamber_name: cleanChamber,
-          pending_district: cleanDistrict,
-        },
+    // Fallback when Java API is offline: call the Supabase chamber-signup Edge Function directly
+    const { data: fnData, error: fnErr } = await supabase.functions.invoke("chamber-signup", {
+      body: {
+        mode: "register",
+        email: normalizedEmail,
+        password: payload.password,
+        full_name: cleanFullName,
+        chamber_name: cleanChamber,
+        district: cleanDistrict,
       },
     });
-    if (error) throw new Error(error.message);
-    if (!data.session) {
-      return {
-        confirmationRequired: true,
-        message:
-          "Account created! Please confirm your email address, then sign in to auto-create your chamber.",
-      };
+    if (fnErr) {
+      throw new Error(fnErr.message || "Registration failed.");
     }
-
-    const { error: rpcErr } = await supabase.rpc("create_chamber_for_user", {
-      p_name: cleanChamber,
-      p_district: cleanDistrict,
-    });
-    if (rpcErr) throw new Error(rpcErr.message);
-    clearPendingChamber();
-    await hydrateUser();
-    return { confirmationRequired: false };
+    if (fnData?.error) {
+      throw new Error(fnData.message || fnData.error || "Registration failed.");
+    }
+    if (fnData?.accessToken && fnData?.refreshToken) {
+      const { error: sessionErr } = await supabase.auth.setSession({
+        access_token: fnData.accessToken,
+        refresh_token: fnData.refreshToken,
+      });
+      if (sessionErr) throw new Error(sessionErr.message);
+      clearPendingChamber();
+      await hydrateUser();
+      return { confirmationRequired: false };
+    }
+    return {
+      confirmationRequired: Boolean(fnData?.confirmationRequired),
+      message: fnData?.message,
+    };
   };
 
   const createChamber = async (chamberName: string, district?: string) => {
@@ -359,28 +362,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     full_name: string;
     token: string;
   }) => {
-    let { data, error } = await supabase.auth.signUp({
-      email: payload.email.trim().toLowerCase(),
-      password: payload.password,
-      options: { data: { full_name: payload.full_name.trim() } },
-    });
-    if (error && error.message.toLowerCase().includes("already registered")) {
-      const signRes = await supabase.auth.signInWithPassword({
-        email: payload.email.trim().toLowerCase(),
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const cleanFullName = payload.full_name.trim();
+    const cleanToken = payload.token.trim();
+
+    try {
+      const { res, json } = await tryJavaBackend("/api/v1/auth/accept-invite", {
+        email: normalizedEmail,
         password: payload.password,
+        fullName: cleanFullName,
+        token: cleanToken,
       });
-      if (signRes.error) throw new Error(signRes.error.message);
-      data = signRes.data as any;
-    } else if (error) {
-      throw new Error(error.message);
+      if (!res.ok) {
+        throw new Error(json.message || json.error || "Failed to accept invitation.");
+      }
+      if (json.accessToken && json.refreshToken) {
+        const { error: sessionErr } = await supabase.auth.setSession({
+          access_token: json.accessToken,
+          refresh_token: json.refreshToken,
+        });
+        if (sessionErr) throw new Error(sessionErr.message);
+      }
+      await hydrateUser();
+      return;
+    } catch (err: unknown) {
+      if (!(err instanceof TypeError)) {
+        throw err;
+      }
     }
-    if (!data?.session) {
-      throw new Error("Please confirm your email first, then sign in and accept your invitation.");
-    }
-    const { error: rpcErr } = await supabase.rpc("accept_chamber_invitation", {
-      p_token: payload.token.trim(),
+
+    const { data: fnData, error: fnErr } = await supabase.functions.invoke("chamber-signup", {
+      body: {
+        mode: "accept_invite",
+        email: normalizedEmail,
+        password: payload.password,
+        full_name: cleanFullName,
+        token: cleanToken,
+      },
     });
-    if (rpcErr) throw new Error(rpcErr.message);
+    if (fnErr) throw new Error(fnErr.message);
+    if (fnData?.error) throw new Error(fnData.message || fnData.error);
+    if (fnData?.accessToken && fnData?.refreshToken) {
+      const { error: sessionErr } = await supabase.auth.setSession({
+        access_token: fnData.accessToken,
+        refresh_token: fnData.refreshToken,
+      });
+      if (sessionErr) throw new Error(sessionErr.message);
+    }
     await hydrateUser();
   };
 

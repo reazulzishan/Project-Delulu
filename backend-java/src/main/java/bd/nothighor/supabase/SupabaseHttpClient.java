@@ -55,6 +55,20 @@ public final class SupabaseHttpClient implements SupabaseGateway {
         String chamberName,
         String district
     ) {
+        Map<String, Object> edgePayload = new LinkedHashMap<>();
+        edgePayload.put("mode", "register");
+        edgePayload.put("email", normalizeEmail(email));
+        edgePayload.put("password", password);
+        edgePayload.put("full_name", fullName == null ? "" : fullName.trim());
+        edgePayload.put("chamber_name", chamberName == null ? "" : chamberName.trim());
+        edgePayload.put("district", (district == null || district.isBlank()) ? "Dhaka" : district.trim());
+
+        SupabaseResult edgeRes = execute("POST", "/functions/v1/chamber-signup", null, edgePayload);
+        if (edgeRes.statusCode() != 404) {
+            return edgeRes;
+        }
+
+        // Fallback to standard GoTrue /auth/v1/signup if Edge Function is not deployed
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("full_name", fullName == null ? "" : fullName.trim());
         if (chamberName != null && !chamberName.isBlank()) {
@@ -67,6 +81,17 @@ public final class SupabaseHttpClient implements SupabaseGateway {
         payload.put("password", password);
         payload.put("data", metadata);
         return execute("POST", "/auth/v1/signup", null, payload);
+    }
+
+    @Override
+    public SupabaseResult acceptInvite(String email, String password, String fullName, String token) {
+        Map<String, Object> edgePayload = new LinkedHashMap<>();
+        edgePayload.put("mode", "accept_invite");
+        edgePayload.put("email", normalizeEmail(email));
+        edgePayload.put("password", password);
+        edgePayload.put("full_name", fullName == null ? "" : fullName.trim());
+        edgePayload.put("token", token == null ? "" : token.trim());
+        return execute("POST", "/functions/v1/chamber-signup", null, edgePayload);
     }
 
     @Override

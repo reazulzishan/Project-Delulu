@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Cpu, FileCheck2, Lock, ShieldCheck, Sparkles } from "lucide-react";
@@ -12,9 +12,15 @@ import { LanguageSwitchPill, NothighorLogoMark } from "@/components/reference/pr
 type AuthMode = "login" | "register" | "invite" | "reset";
 
 export default function LoginPage() {
-  const { login, register, acceptInvite } = useAuth();
+  const { user, loading, login, register, acceptInvite } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace("/dashboard");
+    }
+  }, [loading, user, router]);
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -218,6 +224,43 @@ export default function LoginPage() {
             {notice && (
               <div className="p-3 rounded-xl bg-lime/25 border border-lime-dim/40 text-xs text-fg font-medium">
                 {notice}
+              </div>
+            )}
+
+            {mode === "login" && (
+              <div className="rounded-2xl border border-line-2 bg-surface p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="cite text-[10px] uppercase tracking-wider text-fg-muted">
+                    Quick Demo Role Access (Akter &amp; Rahman Chambers)
+                  </span>
+                  <span className="cite text-[10px] text-accent">1-click autofill</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { label: "Admin", mail: "admin@nothighor.bd" },
+                    { label: "Advocate", mail: "advocate@nothighor.bd" },
+                    { label: "Muhuri", mail: "muhuri@nothighor.bd" },
+                    { label: "Client", mail: "client@nothighor.bd" },
+                  ].map((demo) => (
+                    <button
+                      key={demo.label}
+                      type="button"
+                      onClick={() => {
+                        setEmail(demo.mail);
+                        setPassword("Nothighor@2026");
+                        setError(null);
+                        setNotice(null);
+                      }}
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                        email === demo.mail
+                          ? "border-accent bg-lime/35 text-fg"
+                          : "border-line-2 bg-canvas text-fg-muted hover:text-fg"
+                      }`}
+                    >
+                      {demo.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

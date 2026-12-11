@@ -65,4 +65,11 @@ CREATE INDEX IF NOT EXISTS ix_case_notes_case_created
   ON public.case_notes(case_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_case_parties_case_active
   ON public.case_parties(case_id, deleted_at);
+CREATE INDEX IF NOT EXISTS ix_case_parties_linked_client_id
+  ON public.case_parties(linked_client_id);
+
+DROP TRIGGER IF EXISTS trg_case_parties_updated_at ON public.case_parties;
+CREATE TRIGGER trg_case_parties_updated_at
+  BEFORE UPDATE ON public.case_parties
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 

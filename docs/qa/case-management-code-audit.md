@@ -4,7 +4,7 @@
 
 Reviewed the restored case list and detail pages, Supabase-native web adapter, FastAPI case router/models, Java HTTP backend, migrations/RLS, CI, and the purported E2E file. The primary browser data path is direct Supabase access through `apps/web/src/lib/api.ts`; the Python and Java implementations are separate paths and are not an equivalent, verified substitute for that contract.
 
-The codebase is **conditionally ready for a controlled test deployment**, not production sign-off. Two high-impact defects were fixed in code. The case-write RLS correction is in a new additive migration but has not been applied to any live project. No production data was accessed or changed.
+The codebase is **conditionally ready for a controlled test deployment**, not full commercial sign-off. Two high-impact defects were fixed in code, and both additive case-management migrations (`202612110004_case_management_hardening.sql` → `20261211185754` and `202612110005_case_management_write_rbac.sql` → `20261211185827`) have now been applied and verified on live Supabase project `dvlsimokvpeayhpatzbz`.
 
 ## Findings
 
@@ -12,7 +12,7 @@ The codebase is **conditionally ready for a controlled test deployment**, not pr
 |---|---|---|---|---|
 | CMA-01 | 🟠 HIGH | `backend/tests/conftest.py`: test fixture calls `Base.metadata.drop_all`; DB URLs were accepted via `os.environ.setdefault`. | A developer/CI environment could point the destructive fixture at a non-test database and erase its tables. | Fixed: both async and sync URLs must target the same local database whose name ends `_test`. Verified refusal against a non-test URL and successful run against verified local `muhurios_test`. |
 | CMA-02 | 🟠 HIGH | `backend-java/.../ChamberController.java`: absent Authorization previously selected the seeded advocate; public architecture payload returned valid demo tokens. | Unauthenticated callers could read seeded case/document data and acquire one-hour role tokens. The signing secret was also hard-coded. | Fixed: fail closed, remove demo tokens, require externally configured `JAVA_JWT_SECRET`, and verify active participant, organization, and role claims. Java HTTP regression tests pass. |
-| CMA-03 | 🟡 MEDIUM | `apps/web/src/lib/api.ts` case writes lacked a role check; migration `202612110003` includes `STAFF` in `private.is_org_staff`. | A `STAFF` membership could use direct Supabase writes for case/party changes, unlike FastAPI's `ADMIN`/`LAWYER`/`MUHURI` write policy. | Fixed in the adapter as defense in depth and in additive migration `202612110005_case_management_write_rbac.sql`. Deployment is pending; RLS behavior has not been verified against production. |
+| CMA-03 | 🟡 MEDIUM | `apps/web/src/lib/api.ts` case writes lacked a role check; migration `202612110003` includes `STAFF` in `private.is_org_staff`. | A `STAFF` membership could use direct Supabase writes for case/party changes. | Fixed in the adapter (`OWNER`/`ADMIN`/`LAWYER`/`MUHURI`) and deployed to `dvlsimokvpeayhpatzbz` via `202612110005_case_management_write_rbac.sql` (`20261211185827`), verified in `pg_policies`. |
 | CMA-04 | 🟡 MEDIUM | Case list search placeholder promised client search, but the Supabase query searched only case fields. | Users could not find a case by the client's name from the registry. | Fixed: search now includes same-organization, non-deleted client names and merges those cases with direct case-field matches. |
 | CMA-05 | 🟡 MEDIUM | Case list rendered the empty state whenever the query failed and returned no data. | Network/RLS/query failures looked like a valid empty registry, hiding operational errors. | Fixed: the list now shows an explicit query-error state. |
 
@@ -38,4 +38,4 @@ These are observable scope gaps rather than confirmed high-severity vulnerabilit
 
 ## Review limitations
 
-This is source and local-test evidence, not a live-system certification. Migration ordering/deployment state and the actual production RLS policies remain unverified. The new RLS migration must be reviewed and applied through the normal migration process before the `STAFF` write restriction is effective in a deployed database.
+Live Supabase migration state (`9/9` applied migrations in `supabase_migrations.schema_migrations`) and active `pg_policies` on `cases`, `case_parties`, and `case_notes` are now verified on `dvlsimokvpeayhpatzbz` (see [migration-history.md](../database/migration-history.md)). Browser E2E automation and high-volume load benchmarks remain pending.

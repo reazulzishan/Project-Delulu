@@ -22,7 +22,7 @@ public final class SupabaseConfig {
         this.supabaseUrl = trimTrailingSlash(supabaseUrl);
         this.anonKey = anonKey == null ? "" : anonKey.trim();
         this.storageBucket = (storageBucket == null || storageBucket.isBlank())
-            ? "nothighor-documents"
+            ? "muhurios-documents"
             : storageBucket.trim();
     }
 
@@ -57,7 +57,7 @@ public final class SupabaseConfig {
             System.getenv("NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET"),
             envFile.get("SUPABASE_STORAGE_BUCKET"),
             envFile.get("NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET"),
-            "nothighor-documents"
+            "muhurios-documents"
         );
         return new SupabaseConfig(url, key, bucket);
     }

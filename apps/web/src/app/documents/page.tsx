@@ -39,7 +39,7 @@ export default function DocumentsVaultPage() {
     enabled: role !== "CLIENT",
   });
 
-  const { data: docs = [], isLoading } = useQuery({
+  const { data: docs = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["vault-docs", category, reviewStatus, lifecycleStatus, q],
     queryFn: () => {
       const p = new URLSearchParams();
@@ -216,6 +216,13 @@ export default function DocumentsVaultPage() {
         <div className="card divide-y divide-slate-100 overflow-hidden">
           {isLoading ? (
             <div className="p-6 text-xs text-slate-500">Loading documents...</div>
+          ) : isError ? (
+            <div className="p-6 text-xs text-rose-600 flex items-center justify-between gap-3">
+              <span>Failed to load documents: {error instanceof Error ? error.message : "Query error"}</span>
+              <button type="button" onClick={() => refetch()} className="btn-secondary py-1 px-3">
+                Retry
+              </button>
+            </div>
           ) : docs.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">No documents match your filters.</div>
           ) : (

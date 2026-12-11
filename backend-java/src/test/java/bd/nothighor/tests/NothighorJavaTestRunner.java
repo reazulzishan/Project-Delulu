@@ -261,7 +261,7 @@ public final class NothighorJavaTestRunner {
         SupabaseConfig cfg = new SupabaseConfig("https://example.supabase.co/", "anon-key-123", "");
         assertCheck(cfg.isConfigured(), "SupabaseConfig marks valid URL+key configured");
         assertCheck("https://example.supabase.co".equals(cfg.getSupabaseUrl()), "Trailing slash normalized");
-        assertCheck("nothighor-documents".equals(cfg.getStorageBucket()), "Default storage bucket applied");
+        assertCheck("muhurios-documents".equals(cfg.getStorageBucket()), "Default storage bucket applied");
         pass("Supabase JSON Codec & Config Encapsulation verified");
     }
 

@@ -36,7 +36,7 @@ function parseJsonBody(options: RequestInit): any {
 }
 
 function assertCaseWriteRole(role: string): void {
-  if (!["ADMIN", "LAWYER", "MUHURI"].includes(role)) {
+  if (!["OWNER", "ADMIN", "LAWYER", "MUHURI"].includes(role)) {
     throw new Error("Your chamber role cannot modify cases.");
   }
 }
@@ -482,9 +482,9 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     const originalKey = `organizations/${ctx.orgId}/cases/${caseId}/documents/${doc.id}/original/document.${ext}`;
     const v1Key = `organizations/${ctx.orgId}/cases/${caseId}/documents/${doc.id}/versions/v001.${ext}`;
 
-    const up1 = await supabase.storage.from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "nothighor-documents")).upload(originalKey, file, { contentType: file.type, upsert: false });
+    const up1 = await supabase.storage.from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "muhurios-documents")).upload(originalKey, file, { contentType: file.type, upsert: false });
     if (up1.error) throw new Error(up1.error.message);
-    const up2 = await supabase.storage.from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "nothighor-documents")).upload(v1Key, file, { contentType: file.type, upsert: false });
+    const up2 = await supabase.storage.from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "muhurios-documents")).upload(v1Key, file, { contentType: file.type, upsert: false });
     if (up2.error) throw new Error(up2.error.message);
 
     const { data: ver, error: verErr } = await supabase
@@ -567,7 +567,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     const vKey = `organizations/${ctx.orgId}/cases/${doc.case_id}/documents/${doc.id}/versions/v${String(nextV).padStart(3, "0")}.${ext}`;
     const checksum = await computeSha256Hex(file);
 
-    const up = await supabase.storage.from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "nothighor-documents")).upload(vKey, file, { contentType: file.type, upsert: false });
+    const up = await supabase.storage.from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "muhurios-documents")).upload(vKey, file, { contentType: file.type, upsert: false });
     if (up.error) throw new Error(up.error.message);
 
     const { data: ver, error: verErr } = await supabase
@@ -624,7 +624,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     if (!ver) throw new Error("Document version not found.");
 
     const { data: signed, error: signErr } = await supabase.storage
-      .from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "nothighor-documents"))
+      .from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "muhurios-documents"))
       .createSignedUrl(ver.storage_key, 300);
     if (signErr || !signed) throw new Error(signErr?.message || "Failed to generate signed URL");
 

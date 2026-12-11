@@ -43,7 +43,7 @@ export default function ClientsPage() {
   };
   const [form, setForm] = useState(emptyForm);
 
-  const { data: clients = [], isLoading } = useQuery({
+  const { data: clients = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["clients", q],
     queryFn: () => apiFetch(`/clients${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   });
@@ -266,6 +266,13 @@ export default function ClientsPage() {
             <div className="divide-y divide-slate-100">
               {isLoading ? (
                 <div className="p-6 text-xs text-slate-500">Loading clients...</div>
+              ) : isError ? (
+                <div className="p-6 text-xs text-rose-600 flex items-center justify-between gap-3">
+                  <span>Failed to load clients: {error instanceof Error ? error.message : "Query error"}</span>
+                  <button type="button" onClick={() => refetch()} className="btn-secondary py-1 px-3">
+                    Retry
+                  </button>
+                </div>
               ) : clients.length === 0 ? (
                 <div className="p-6 text-xs text-slate-500">No clients match your search.</div>
               ) : (

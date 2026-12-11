@@ -15,7 +15,7 @@ export const documentsDatabaseService = {
 
   async getSignedDownloadUrl(storageKey: string, expiresInSeconds = 300) {
     const { data, error } = await supabaseClient.storage
-      .from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "nothighor-documents"))
+      .from((process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET || "muhurios-documents"))
       .createSignedUrl(storageKey, expiresInSeconds);
     if (error) throw new Error(error.message);
     return data.signedUrl;

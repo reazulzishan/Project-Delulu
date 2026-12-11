@@ -27,7 +27,7 @@ export default function CauseListPage() {
   const [outcomeNotes, setOutcomeNotes] = useState("");
   const [nextDate, setNextDate] = useState("");
 
-  const { data: hearings = [], isLoading } = useQuery({
+  const { data: hearings = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["cause-list", bucket],
     queryFn: () => apiFetch(`/hearings/cause-list?bucket=${bucket}`),
   });
@@ -209,6 +209,13 @@ export default function CauseListPage() {
         <div className="card divide-y divide-slate-100 overflow-hidden">
           {isLoading ? (
             <div className="p-6 text-xs text-slate-500">Loading cause list...</div>
+          ) : isError ? (
+            <div className="p-6 text-xs text-rose-600 flex items-center justify-between gap-3">
+              <span>Failed to load hearings: {error instanceof Error ? error.message : "Query error"}</span>
+              <button type="button" onClick={() => refetch()} className="btn-secondary py-1 px-3">
+                Retry
+              </button>
+            </div>
           ) : hearings.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">No hearings found in this bucket.</div>
           ) : (

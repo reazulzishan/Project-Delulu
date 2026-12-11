@@ -88,4 +88,10 @@ Likely implementation areas are `apps/web/src/lib/api.ts`, both case pages, `app
 
 ## Milestone A conclusion
 
-Discovery is complete. Case Management is not ready for implementation or isolated deployment until the decisions above are resolved. The main risks are non-transactional audit history, assignment divergence, unscoped note visibility, absent composite tenant relationships, and inconsistent `OWNER` authorization. No code or migration has been changed for this stabilization request, and no production or remote Supabase system was touched.
+Discovery is complete.
+
+> **2026-12-12 Live Supabase Reconciliation Update:** Following owner instruction, live remote migration history on `dvlsimokvpeayhpatzbz` was queried and reconciled (see [migration-history.md](../database/migration-history.md)):
+> - Remote migration `20261210191644` (`tighten_rls_policies`) was backfilled locally as `202612100004_tighten_rls_policies.sql`.
+> - `202612110004_case_management_hardening.sql` (remote `20261211185754`) and `202612110005_case_management_write_rbac.sql` (remote `20261211185827`) were hardened (covering FK index `ix_case_parties_linked_client_id`, `trg_case_parties_updated_at`, `OWNER`/`ADMIN`/`LAWYER`/`MUHURI` write alignment, same-org FK `WITH CHECK` predicates, and `PRIVATE`/`TEAM` `case_notes` RLS policies) and applied to `dvlsimokvpeayhpatzbz` (`9/9` migrations synchronized).
+> - `apps/web/src/types/database.types.ts` was regenerated directly from `dvlsimokvpeayhpatzbz`.
+> - Remaining product/UI workflow items (transactional status-history RPC, assignment history sync, archive/restore UI, and registry pagination) remain tracked for subsequent UI/service milestones.

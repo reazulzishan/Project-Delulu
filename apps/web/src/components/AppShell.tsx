@@ -13,11 +13,13 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Menu,
   Search,
   Settings,
   ShieldCheck,
   Sparkles,
   Users,
+  X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -33,7 +35,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [quickQuery, setQuickQuery] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [javaHealth, setJavaHealth] = useState<{ status: string; oopPillars?: number } | null>(null);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -43,7 +50,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch("http://localhost:8080/api/v1/health")
+    const javaBase = (process.env.NEXT_PUBLIC_JAVA_API_URL || "http://localhost:8080").replace(/\/+$/, "");
+    fetch(`${javaBase}/api/v1/health`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (active && d) setJavaHealth(d);
@@ -55,9 +63,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const { data: notifications = [] } = useQuery({
-    queryKey: ["notifications", user?.id],
+    queryKey: ["notifications", user?.id, organization?.id],
     queryFn: () => apiFetch("/notifications"),
-    enabled: !!user,
+    enabled: !!user && !!organization,
     refetchInterval: 30_000,
   });
 
@@ -279,8 +287,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="lg:hidden grid size-9 place-items-center rounded-full border border-line-2 bg-canvas hover:bg-surface text-fg transition"
+              aria-label={mobileMenuOpen ? "Close workspace menu" : "Open workspace menu"}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+            </button>
           </div>
         </header>
+
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-b border-line bg-canvas px-4 py-4 space-y-3 z-20">
+            <div className="grid grid-cols-2 gap-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition ${
+                      active ? "bg-lime text-[#11140d] font-semibold" : "bg-surface text-fg hover:bg-surface-2"
+                    }`}
+                  >
+                    <Icon className="size-3.5 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-line">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-fg truncate">{user.full_name}</div>
+                <div className="cite text-[10px] text-fg-muted uppercase">{organization?.name || "No Chamber"} · {role || "USER"}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  router.replace("/login");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-line-2 bg-surface hover:bg-surface-2 text-xs font-semibold text-fg"
+              >
+                <LogOut className="size-3.5" />
+                {t("signOut")}
+              </button>
+            </div>
+          </div>
+        )}
 
         <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-10 max-w-[1400px] w-full mx-auto">
           {children}

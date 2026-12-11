@@ -8,8 +8,8 @@
 - The web application is Next.js 15 with a Supabase-native client/auth/data layer.
 - Python FastAPI and Java REST implementations also exist, but they are not the web application's primary data path.
 - The case screens and Supabase adapter were restored to their committed frontend versions. The existing `/cases` and `/cases/[id]` routes remain.
-- The new additive case-schema migration from the preceding implementation remains un-applied and is not consumed by the restored frontend.
-- The production Next.js build passed; Python tests passed (5); Java security/OOP tests passed (11).
+- All 9 Supabase migrations (including `202612100004_tighten_rls_policies.sql`, `202612110004_case_management_hardening.sql`, and `202612110005_case_management_write_rbac.sql`) are now synchronized 1-to-1 with remote `dvlsimokvpeayhpatzbz` (`supabase_migrations.schema_migrations`), and `apps/web/src/types/database.types.ts` has been regenerated from the live schema.
+- The production Next.js build passed; Python tests passed (5); Java security/OOP tests passed (12).
 
 ## Gaps, prioritized
 
@@ -23,9 +23,9 @@ There are three backend paths with different persistence and auth boundaries:
 
 Docker Compose starts the Python API and passes `NEXT_PUBLIC_API_URL` to the web container, while the browser adapter directly calls Supabase and `AppShell` separately probes `http://localhost:8080/api/v1/health`. This makes it unclear which API is authoritative for operations outside the current Supabase adapter. Select one supported production path, or explicitly define and test each service's responsibility and data ownership.
 
-### P1 — Verify Supabase schema deployment and drift
+### P1 — Supabase schema deployment and drift (RESOLVED 2026-12-12)
 
-The repo has a seven-migration Supabase history, including `202612110004_case_management_hardening.sql`. The historical Supabase audit records a mismatch between local migration files and applied remote migration identifiers. This review did not inspect or modify a live project. Reconcile migration history and verify the target schema before deploying the new migration; do not assume local SQL is already applied.
+Live inspection of `dvlsimokvpeayhpatzbz` confirmed 7 previously applied migrations (`20261210190252` through `20261210195359`). Remote migration `20261210191644` (`tighten_rls_policies`) was backfilled locally as `202612100004_tighten_rls_policies.sql`, and pending migrations `202612110004_case_management_hardening.sql` (`20261211185754`) and `202612110005_case_management_write_rbac.sql` (`20261211185827`) were audited, hardened, and applied via Supabase MCP. All 9 local files now map 1-to-1 to remote `supabase_migrations.schema_migrations` in [migration-history.md](../database/migration-history.md), and `apps/web/src/types/database.types.ts` was regenerated directly from the live project.
 
 ### P1 — Add executable browser and Supabase integration tests
 

@@ -16,6 +16,8 @@ public interface SupabaseGateway {
 
     SupabaseResult signUp(String email, String password, String fullName, String chamberName, String district);
 
+    SupabaseResult acceptInvite(String email, String password, String fullName, String token);
+
     SupabaseResult sendPasswordRecovery(String email);
 
     SupabaseResult getCurrentUser(String accessToken);
